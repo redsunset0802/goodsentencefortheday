@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>명언 제조기: 나만의 명언 카드 만들기</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@200;400;700;900&family=Nanum+Myeongjo:wght@400;700;800&family=Gowun+Batang:wght@400;700&display=swap');
+        
+        body {
+            background-color: #020617;
+            font-family: 'Gowun Batang', serif;
+            color: #f8fafc;
+        }
+
+        /* 배경 텍스처 오버레이 */
+        .texture-overlay {
+            position: absolute;
+            inset: 0;
+            opacity: 0.05;
+            pointer-events: none;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3%3Ffilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+        }
+
+        /* 테마 정의 */
+        .theme-onyx { 
+            background: #0a0a0a; 
+            color: #d4af37; /* Gold */
+            border: 1px solid rgba(212, 175, 55, 0.3);
+        }
+        .theme-nebula { 
+            background: radial-gradient(circle at top left, #1e1b4b 0%, #0f172a 50%, #020617 100%); 
+            color: #e2e8f0; 
+        }
+        .theme-crimson { 
+            background: linear-gradient(135deg, #450a0a 0%, #0a0a0a 100%); 
+            color: #fecaca; 
+        }
+        .theme-marble { 
+            background: #fdfbf7; 
+            color: #1e293b; 
+            box-shadow: inset 0 0 100px rgba(0,0,0,0.05);
+        }
+        .theme-obsidian { 
+            background: linear-gradient(180deg, #171717 0%, #000000 100%); 
+            color: #94a3b8; 
+        }
+
+        .quote-card {
+            aspect-ratio: 1 / 1;
+            transition: all 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .preview-text {
+            line-height: 1.8;
+            word-break: keep-all;
+            letter-spacing: -0.02em;
+        }
+
+        .author-line {
+            position: relative;
+            padding-top: 1.5rem;
+        }
+
+        .author-line::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 30px;
+            height: 1px;
+            background: currentColor;
+            opacity: 0.3;
+        }
+
+        .vignette {
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(circle, transparent 40%, rgba(0,0,0,0.4) 100%);
+            pointer-events: none;
+        }
+
+        .theme-marble .vignette {
+            background: radial-gradient(circle, transparent 60%, rgba(255,255,255,0.4) 100%);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4 md:p-8">
+
+    <div class="bg-white/5 backdrop-blur-xl p-6 md:p-12 rounded-[3rem] shadow-[0_0_100px_rgba(0,0,0,0.5)] w-full max-w-6xl border border-white/10 flex flex-col lg:flex-row gap-12 items-stretch">
+        
+        <!-- 설정 영역 -->
+        <div class="w-full lg:w-80 flex flex-col justify-between space-y-8">
+            <div class="space-y-6">
+                <div class="text-left">
+                    <h1 class="text-2xl font-black text-white tracking-tighter mb-1">명언 제조기</h1>
+                    <p class="text-slate-400 text-[10px] font-medium tracking-[0.2em] uppercase">당신의 평범한 한마디가 이정표가 됩니다</p>
+                </div>
+
+                <div class="space-y-5">
+                    <div>
+                        <label class="block text-[9px] font-bold text-slate-500 uppercase tracking-[0.2em] mb-2">오늘의 문장</label>
+                        <textarea id="quoteInput" rows="3" placeholder="예: 오늘 점심 뭐 먹지?, 포기하지 마세요, 내일은 오늘보다 나을 것이다" 
+                            class="w-full px-4 py-3 bg-black/40 border border-white/10 rounded-xl focus:ring-1 focus:ring-white/30 text-white outline-none transition-all resize-none placeholder:text-white/10 text-xs"></textarea>
+                    </div>
+
+                    <div>
+                        <label class="block text-[9px] font-bold text-slate-500 uppercase tracking-[0.2em] mb-2">작성자 (이름/닉네임)</label>
+                        <input type="text" id="nameInput" placeholder="이름을 입력하세요" 
+                            class="w-full px-4 py-3 bg-black/40 border border-white/10 rounded-xl focus:ring-1 focus:ring-white/30 text-white outline-none transition-all placeholder:text-white/10 text-xs">
+                    </div>
+
+                    <div>
+                        <label class="block text-[9px] font-bold text-slate-500 uppercase tracking-[0.2em] mb-3">배경 테마</label>
+                        <div class="flex items-center gap-3">
+                            <button title="오닉스" class="w-6 h-6 rounded-full bg-black border border-amber-500/50 hover:scale-110 transition-all ring-offset-2 ring-offset-black" data-theme="onyx" onclick="changeTheme(this)"></button>
+                            <button title="성단" class="w-6 h-6 rounded-full bg-indigo-950 border border-white/10 hover:scale-110 transition-all ring-offset-2 ring-offset-black" data-theme="nebula" onclick="changeTheme(this)"></button>
+                            <button title="진홍" class="w-6 h-6 rounded-full bg-red-950 border border-white/10 hover:scale-110 transition-all ring-offset-2 ring-offset-black" data-theme="crimson" onclick="changeTheme(this)"></button>
+                            <button title="대리석" class="w-6 h-6 rounded-full bg-slate-50 border border-slate-300 hover:scale-110 transition-all ring-offset-2 ring-offset-black" data-theme="marble" onclick="changeTheme(this)"></button>
+                            <button title="흑요석" class="w-6 h-6 rounded-full bg-zinc-900 border border-white/10 hover:scale-110 transition-all ring-offset-2 ring-offset-black" data-theme="obsidian" onclick="changeTheme(this)"></button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+                <button onclick="resetAll()" class="py-3 text-slate-500 text-[10px] font-bold uppercase tracking-widest hover:text-white transition-all">
+                    Reset
+                </button>
+                <button onclick="downloadQuote()" class="py-3 bg-white text-black rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-slate-200 transition-all shadow-xl">
+                    Save Image
+                </button>
+            </div>
+        </div>
+
+        <!-- 미리보기 영역 -->
+        <div class="flex-1 flex items-center justify-center">
+            <div id="previewCard" class="quote-card w-full max-w-[480px] rounded-[2rem] shadow-[0_40px_80px_rgba(0,0,0,0.6)] flex flex-col items-center justify-center p-12 md:p-16 text-center theme-onyx">
+                <div class="texture-overlay"></div>
+                <div class="vignette"></div>
+                
+                <div class="relative z-10">
+                    <div class="text-4xl opacity-20 mb-8 font-serif italic select-none">“</div>
+                    <p id="displayQuote" class="preview-text text-lg md:text-2xl font-bold tracking-tight">남기고 싶은 말을 입력해 주세요.</p>
+                    <div class="text-4xl opacity-20 mt-8 font-serif italic leading-none select-none">”</div>
+                    
+                    <div class="mt-10">
+                        <p id="displayName" class="author-line text-[10px] font-bold opacity-60 tracking-[0.4em] uppercase"></p>
+                    </div>
+                </div>
+
+                <div class="absolute bottom-8 left-1/2 -translate-x-1/2 text-[7px] opacity-20 tracking-[0.5em] font-sans uppercase select-none">
+                    The Eternal Archive
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 숨겨진 렌더링 캔버스 -->
+    <canvas id="quoteCanvas" width="1200" height="1200" class="hidden"></canvas>
+
+    <script>
+        const quoteInput = document.getElementById('quoteInput');
+        const nameInput = document.getElementById('nameInput');
+        const displayQuote = document.getElementById('displayQuote');
+        const displayName = document.getElementById('displayName');
+        const previewCard = document.getElementById('previewCard');
+        const canvas = document.getElementById('quoteCanvas');
+        const ctx = canvas.getContext('2d');
+
+        let currentTheme = 'onyx';
+
+        // 웅장한 변환 템플릿
+        const grandTemplates = [
+            (t) => `결국 ${t} 하는 자만이 영겁의 침묵 속에서 진정한 자아를 발견하게 될 것이다.`,
+            (t) => `세상이 ${t}라 말할 때, 그대는 고개를 들어 하늘의 별을 보라. 그것이 곧 섭리다.`,
+            (t) => `${t}.\n이 장엄한 기록은 세월의 풍화를 견뎌내고 영원히 빛날 유일한 유산이 되리라.`,
+            (t) => `기억하라, ${t} 하는 순간 그대는 이미 불멸의 여정 위에 서 있는 것이다.`,
+            (t) => `우주의 거대한 수레바퀴는 오직 ${t} 하는 의지에 의해서만 그 궤도를 바꾼다.`
+        ];
+
+        function updatePreview() {
+            let text = quoteInput.value.trim();
+            let name = nameInput.value.trim();
+
+            if (!text) {
+                displayQuote.innerText = "남기고 싶은 말을 입력해 주세요.";
+                displayName.innerText = "";
+                return;
+            }
+
+            // 텍스트가 짧으면 자동으로 웅장하게 변환
+            let processedText = text;
+            if (text.length < 15) {
+                const idx = text.length % grandTemplates.length;
+                processedText = grandTemplates[idx](text);
+            }
+
+            displayQuote.innerText = processedText;
+            displayName.innerText = name ? name : "ANONYMOUS";
+
+            // 글자 수에 따른 폰트 크기 미세 조정
+            if (processedText.length > 70) displayQuote.style.fontSize = "0.9rem";
+            else if (processedText.length > 40) displayQuote.style.fontSize = "1.1rem";
+            else displayQuote.style.fontSize = "1.4rem";
+        }
+
+        function changeTheme(btn) {
+            document.querySelectorAll('[data-theme]').forEach(b => b.classList.remove('ring-2', 'ring-white/40'));
+            btn.classList.add('ring-2', 'ring-white/40');
+
+            previewCard.classList.remove('theme-onyx', 'theme-nebula', 'theme-crimson', 'theme-marble', 'theme-obsidian');
+            currentTheme = btn.dataset.theme;
+            previewCard.classList.add(`theme-${currentTheme}`);
+        }
+
+        function resetAll() {
+            quoteInput.value = "";
+            nameInput.value = "";
+            updatePreview();
+        }
+
+        function drawNoise(targetCtx, w, h) {
+            targetCtx.save();
+            targetCtx.globalAlpha = 0.05;
+            for (let i = 0; i < 20000; i++) {
+                const x = Math.random() * w;
+                const y = Math.random() * h;
+                targetCtx.fillStyle = Math.random() > 0.5 ? "#ffffff" : "#000000";
+                targetCtx.fillRect(x, y, 1, 1);
+            }
+            targetCtx.restore();
+        }
+
+        function downloadQuote() {
+            if (!quoteInput.value.trim()) return;
+
+            const w = canvas.width;
+            const h = canvas.height;
+
+            ctx.clearRect(0, 0, w, h);
+            if (currentTheme === 'onyx') { 
+                ctx.fillStyle = "#0a0a0a"; ctx.fillRect(0,0,w,h);
+                ctx.strokeStyle = "rgba(212, 175, 55, 0.4)"; ctx.lineWidth = 2; ctx.strokeRect(60,60,w-120,h-120);
+                ctx.fillStyle = "#d4af37";
+            } else if (currentTheme === 'nebula') {
+                const grad = ctx.createRadialGradient(w/4, h/4, 0, w/2, h/2, w);
+                grad.addColorStop(0, "#1e1b4b"); grad.addColorStop(1, "#020617");
+                ctx.fillStyle = grad; ctx.fillRect(0,0,w,h); ctx.fillStyle = "#e2e8f0";
+            } else if (currentTheme === 'crimson') {
+                const grad = ctx.createLinearGradient(0, 0, w, h);
+                grad.addColorStop(0, "#450a0a"); grad.addColorStop(1, "#0a0a0a");
+                ctx.fillStyle = grad; ctx.fillRect(0,0,w,h); ctx.fillStyle = "#fecaca";
+            } else if (currentTheme === 'marble') {
+                ctx.fillStyle = "#fdfbf7"; ctx.fillRect(0,0,w,h); ctx.fillStyle = "#1e293b";
+            } else {
+                ctx.fillStyle = "#171717"; ctx.fillRect(0,0,w,h); ctx.fillStyle = "#94a3b8";
+            }
+
+            drawNoise(ctx, w, h);
+
+            const vGrad = ctx.createRadialGradient(w/2, h/2, w/4, w/2, h/2, w/1.5);
+            vGrad.addColorStop(0, "transparent");
+            vGrad.addColorStop(1, "rgba(0,0,0,0.4)");
+            ctx.fillStyle = vGrad; ctx.fillRect(0,0,w,h);
+
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            
+            ctx.globalAlpha = 0.2;
+            ctx.font = "italic 140px 'Nanum Myeongjo'";
+            ctx.fillText("“", w/2, h/2 - 280);
+            ctx.fillText("”", w/2, h/2 + 280);
+            ctx.globalAlpha = 1.0;
+
+            const text = displayQuote.innerText;
+            ctx.font = "bold 52px 'Gowun Batang'";
+            const words = text.split(' ');
+            let lines = [];
+            let currentLine = '';
+            words.forEach(word => {
+                const test = currentLine + word + ' ';
+                if (ctx.measureText(test).width > w * 0.7) {
+                    lines.push(currentLine.trim());
+                    currentLine = word + ' ';
+                } else {
+                    currentLine = test;
+                }
+            });
+            lines.push(currentLine.trim());
+
+            const startY = h/2 - (lines.length-1) * 45;
+            lines.forEach((line, i) => {
+                ctx.fillText(line, w/2, startY + i * 90);
+            });
+
+            ctx.font = "bold 28px 'Gowun Batang'";
+            ctx.globalAlpha = 0.5;
+            ctx.letterSpacing = "15px";
+            ctx.fillText(`— ${displayName.innerText} —`, w/2, h - 180);
+
+            const link = document.createElement('a');
+            link.download = `Quote_${Date.now()}.png`;
+            link.href = canvas.toDataURL('image/png', 1.0);
+            link.click();
+        }
+
+        quoteInput.addEventListener('input', updatePreview);
+        nameInput.addEventListener('input', updatePreview);
+
+        window.onload = () => {
+            document.querySelector('[data-theme="onyx"]').classList.add('ring-2', 'ring-white/40');
+            updatePreview();
+        };
+    </script>
+</body>
+</html>
